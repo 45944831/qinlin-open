@@ -30,14 +30,19 @@ WORK = ROOT / "build" / "preview"
 
 S = 3  # xxhdpi
 
-# 与 res/values/colors.xml 保持一致（预览图是静态位图，不随深色模式切换）
-INK = "#16233B"
-SUB = "#4F5F78"
-MUTED = "#5F6E86"
-GREEN = "#137333"
-EDGE = "#E2E8F2"
-SURFACE = "#FFFFFF"
-RED = "#D93025"
+# 与 res/values-night/colors.xml 保持一致：门牌世界的主场是暗光门口。
+# 预览图是静态位图，不随系统深浅切换，所以固定取深色新版这一套令牌值。
+INK = "#EFF5FF"
+SUB = "#A7B9D4"
+MUTED = "#8195B4"
+GREEN = "#43E0B0"      # q_seam / q_accent 青绿
+GREEN_GLOW = "#43E0B055"  # 细缝光晕（33%）
+EDGE = "#324565"
+SURFACE = "#192541"    # 面板渐变中间值（新版带蓝调的石墨）
+RED = "#D24635"        # 按钮渐变亮端
+RED_BOTTOM = "#B73328"  # 按钮渐变暗端
+SURFACE_TOP = "#1E2B44"
+SURFACE_BOTTOM = "#151F33"
 
 EDGE_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -54,12 +59,12 @@ def dp(v):
 
 
 def card(inner, w_dp, h_dp, pad=""):
-    """白底 + 极浅描边 + 16dp 圆角，对应 drawable/widget_bg.xml"""
+    """石墨面板 + 发丝边 + 12dp 圆角，对应 drawable/widget_bg.xml"""
     return f"""<!doctype html><meta charset="utf-8">
 <style>
   html,body{{margin:0;padding:0;background:transparent;overflow:hidden}}
   .card{{box-sizing:border-box;width:{dp(w_dp)}px;height:{dp(h_dp)}px;
-        background:{SURFACE};border:{dp(1)}px solid {EDGE};border-radius:{dp(16)}px;
+        background:linear-gradient(180deg,{SURFACE_TOP},{SURFACE_BOTTOM});border:{dp(1)}px solid {EDGE};border-radius:{dp(12)}px;
         font-family:{FONT};-webkit-font-smoothing:antialiased;{pad}}}
 </style>
 <div class="card">{inner}</div>"""
@@ -70,33 +75,38 @@ def build_big():
     inner = f"""
   <div style="font-size:{dp(11)}px;line-height:{dp(15)}px;color:{MUTED}">家门</div>
   <div style="display:flex;align-items:center;margin-top:{dp(1)}px">
-    <span style="font-size:{dp(11)}px;color:{GREEN};line-height:1">&#9679;</span>
+    <span style="width:{dp(7)}px;height:{dp(7)}px;border-radius:50%;background:{GREEN};flex:none"></span>
     <span style="flex:1;margin-left:{dp(5)}px;font-size:{dp(17)}px;font-weight:700;
                  color:{INK};line-height:{dp(23)}px">1栋2单元</span>
     <span style="margin-left:{dp(6)}px;font-size:{dp(12)}px;color:{MUTED};
                  line-height:{dp(17)}px">楼栋门</span>
   </div>
-  <div style="flex:1;margin-top:{dp(7)}px;border-radius:{dp(12)}px;background:{RED};
+  <div style="flex:none;height:{dp(3)}px;margin-top:{dp(5)}px;position:relative;border-radius:{dp(2)}px;
+              background:linear-gradient(90deg,{GREEN_GLOW},{GREEN});box-shadow:0 0 {dp(7)}px {GREEN_GLOW}">
+    <span style="position:absolute;right:0;top:-{dp(3)}px;width:{dp(3)}px;height:{dp(9)}px;background:{GREEN};border-radius:{dp(2)}px"></span>
+  </div>
+  <div style="flex:1;margin-top:{dp(5)}px;border-radius:{dp(14)}px;background:linear-gradient(180deg,{RED},{RED_BOTTOM});
               color:#fff;display:flex;align-items:center;justify-content:center;
               font-size:{dp(17)}px;font-weight:700;letter-spacing:.06em">开 门</div>
-  <div style="margin-top:{dp(5)}px;font-size:{dp(12)}px;color:{SUB};
-              line-height:{dp(17)}px">点按钮直接开门</div>"""
+  <div style="flex:none;margin-top:{dp(3)}px;font-size:{dp(12)}px;color:{SUB};
+              line-height:{dp(16)}px">点按钮直接开门</div>"""
     return card(inner, 250, 110,
-                pad=f"padding:{dp(9)}px {dp(12)}px {dp(8)}px {dp(12)}px;"
+                pad=f"padding:{dp(8)}px {dp(12)}px {dp(6)}px {dp(12)}px;"
                     "display:flex;flex-direction:column")
 
 
 def build_bar():
     """4x1：圆点 + 三行文字 + 右侧胶囊按钮"""
     inner = f"""
-  <span style="font-size:{dp(11)}px;color:{GREEN};line-height:1">&#9679;</span>
+  <span style="width:{dp(7)}px;height:{dp(7)}px;border-radius:50%;background:{GREEN};flex:none"></span>
   <div style="flex:1;margin-left:{dp(6)}px;min-width:0">
     <div style="font-size:{dp(11)}px;line-height:{dp(14)}px;color:{MUTED}">家门</div>
     <div style="font-size:{dp(14)}px;line-height:{dp(18)}px;font-weight:700;color:{INK}">1栋2单元</div>
     <div style="font-size:{dp(11)}px;line-height:{dp(14)}px;color:{MUTED}">点右边开门</div>
   </div>
-  <div style="flex:none;margin-left:{dp(6)}px;height:100%;border-radius:{dp(99)}px;
-              background:{RED};color:#fff;display:flex;align-items:center;justify-content:center;
+  <div style="flex:none;width:{dp(2)}px;height:100%;margin-left:{dp(6)}px;background:{GREEN}"></div>
+  <div style="flex:none;margin-left:{dp(5)}px;height:100%;border-radius:{dp(99)}px;
+              background:linear-gradient(180deg,{RED},{RED_BOTTOM});color:#fff;display:flex;align-items:center;justify-content:center;
               min-width:{dp(72)}px;padding:0 {dp(16)}px;box-sizing:border-box;
               font-size:{dp(14)}px;font-weight:700;letter-spacing:.06em">开 门</div>"""
     return card(inner, 250, 64,
@@ -109,7 +119,7 @@ def bare(style, label, w_dp, h_dp):
     return f"""<!doctype html><meta charset="utf-8">
 <style>
   html,body{{margin:0;padding:0;background:transparent;overflow:hidden}}
-  .btn{{box-sizing:border-box;width:{dp(w_dp)}px;height:{dp(h_dp)}px;background:{RED};
+  .btn{{box-sizing:border-box;width:{dp(w_dp)}px;height:{dp(h_dp)}px;background:linear-gradient(180deg,{RED},{RED_BOTTOM});
         color:#fff;display:flex;align-items:center;justify-content:center;
         font-family:{FONT};-webkit-font-smoothing:antialiased;{style}}}
 </style>
@@ -124,7 +134,7 @@ def build_mini():
 
 def build_square():
     """1x1：整格一个圆角方块按钮"""
-    return bare(f"border-radius:{dp(12)}px;font-size:{dp(14)}px;font-weight:700",
+    return bare(f"border-radius:{dp(14)}px;font-size:{dp(14)}px;font-weight:700",
                 "开门", 64, 64)
 
 

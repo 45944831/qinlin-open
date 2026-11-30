@@ -5,9 +5,15 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.shapes.PathShape;
+import android.widget.LinearLayout;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -49,6 +55,8 @@ final class Ui {
     static final int R_MD = 12;
     /** 大容器：卡片、浮层、横幅。 */
     static final int R_LG = 16;
+    /** 开门按压板：比面板略圆，是全屏唯一比面板更「凸」的形状。 */
+    static final int R_PRESS = 14;
     /** 胶囊：取一个足够大的值，系统会按高度裁成半圆。 */
     static final int R_PILL = 99;
 
@@ -110,6 +118,34 @@ final class Ui {
     }
 
     /**
+     * 面板底：极轻的上下渐变 + 1px 描边。纯色平贴看起来「简陋」是因为少了一层光，
+     * 这里用 2~3 个色阶的渐变把体积感找回来，但不用高饱和渐变，不抢门号。
+     */
+    static GradientDrawable panel(Context c, int top, int bottom, int edge, int radiusDp) {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[] { top, bottom });
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(dp(c, 1), edge);
+        return g;
+    }
+
+    /** 指标 chip 底：比面板再浅一级的渐变 + 描边，形成第二层。 */
+    static GradientDrawable chip(Context c, int top, int bottom, int edge, int radiusDp) {
+        return panel(c, top, bottom, edge, radiusDp);
+    }
+
+    /** 页面顶部环境光：径向渐变，从界面上缘向下淡出，给整页一点纵深。 */
+    static GradientDrawable ambient(Context c, int glow, int bg, int heightPx) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setColors(new int[] { glow, bg });
+        g.setGradientCenter(0.5f, 0f);
+        g.setGradientRadius(heightPx * 0.9f);
+        return g;
+    }
+
+    /**
      * 带系统涟漪的圆角背景。
      *
      * <p>旧实现用 {@code setBackgroundColor(bg)} 直接把 Button 的 StateList（含 ripple）
@@ -162,6 +198,106 @@ final class Ui {
         };
         if (Looper.myLooper() == Looper.getMainLooper()) show.run();
         else MAIN.post(show);
+    }
+
+    /** 自绘圆点：替代文本里的 ●，基线不再随字号缩放漂移。 */
+    static Drawable dot(Context c, int color, int sizeDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        d.setSize(dp(c, sizeDp), dp(c, sizeDp));
+        return d;
+    }
+
+    /** 自绘右箭头：进入下一级的标准语义，不靠 Unicode 字形充当图标。 */
+    static Drawable chevron(Context c, int color) {
+        int s = dp(c, 12);
+        Path p = new Path();
+        p.moveTo(s * 0.25f, 0f);
+        p.lineTo(s * 0.75f, s * 0.5f);
+        p.lineTo(s * 0.25f, s);
+        return stroked(c, p, s, s, color, 2);
+    }
+
+    /** 自绘对勾：成功横幅用，不靠 ✓ 字形。 */
+    static Drawable check(Context c, int color) {
+        int s = dp(c, 24);
+        Path p = new Path();
+        p.moveTo(0f, s * 0.5f);
+        p.lineTo(s * 0.36f, s * 0.86f);
+        p.lineTo(s, s * 0.14f);
+        return stroked(c, p, s, s, color, 3);
+    }
+
+    private static Drawable stroked(Context c, Path p, int w, int h, int color, int strokeDp) {
+        ShapeDrawable d = new ShapeDrawable(new PathShape(p, w, h));
+        d.getPaint().setStyle(Paint.Style.STROKE);
+        d.getPaint().setColor(color);
+        d.getPaint().setStrokeWidth(dp(c, strokeDp));
+        d.getPaint().setStrokeCap(Paint.Cap.ROUND);
+        d.getPaint().setStrokeJoin(Paint.Join.ROUND);
+        d.setIntrinsicWidth(w);
+        d.setIntrinsicHeight(h);
+        d.setBounds(0, 0, w, h);
+        return d;
+    }
+
+    /**
+     * 带右端刻口的状态细缝：位置固定、只变颜色；下面垫一层半透明光晕，
+     * 让「在线」在暗光下真的像一条透光的门缝，而不是一根平涂的线。
+     */
+    static LinearLayout seam(Context c, int color) {
+        LinearLayout s = new LinearLayout(c);
+        s.setOrientation(LinearLayout.VERTICAL);
+        View glow = new View(c);
+        glow.setTag("q_seam_glow");
+        glow.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 9)));
+        s.addView(glow);
+
+        LinearLayout lineRow = new LinearLayout(c);
+        lineRow.setOrientation(LinearLayout.HORIZONTAL);
+        lineRow.setGravity(Gravity.CENTER_VERTICAL);
+        lineRow.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 8)));
+        View line = new View(c);
+        line.setTag("q_seam");
+        line.setLayoutParams(new LinearLayout.LayoutParams(0, dp(c, 3), 1f));
+        View notch = new View(c);
+        notch.setTag("q_seam");
+        notch.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 3), dp(c, 9)));
+        lineRow.addView(line);
+        lineRow.addView(notch);
+        s.addView(lineRow);
+        setSeamColor(s, color);
+        return s;
+    }
+
+    /** 细缝三态：在线 / 未就绪 / 开门中或失败；光晕同色但只留三分之一强度。 */
+    static void setSeamColor(View seam, int color) {
+        if (!(seam instanceof LinearLayout)) return;
+        LinearLayout l = (LinearLayout) seam;
+        for (int i = 0; i < l.getChildCount(); i++) {
+            View v = l.getChildAt(i);
+            if ("q_seam".equals(v.getTag()) || "q_seam_glow".equals(v.getTag())) {
+                v.setBackgroundColor(color);
+                if ("q_seam_glow".equals(v.getTag())) v.setAlpha(0.28f);
+            }
+            if (v instanceof LinearLayout) setSeamColor(v, color);
+        }
+    }
+
+    /** 等宽表格数字：门号、有效期、时间用，避免刷新时列宽跳动。 */
+    static void mono(TextView t) {
+        t.setTypeface(Typeface.MONOSPACE);
+    }
+
+    /** 原生按钮语义 + 自绘箭头，替代「▸」文本。 */
+    static TextView action(Context c, String text, int color) {
+        TextView t = label(c, text, T_BODY_S, color, true);
+        t.setCompoundDrawablesWithIntrinsicBounds(null, null, chevron(c, color), null);
+        t.setCompoundDrawablePadding(dp(c, 4));
+        return t;
     }
 
     /**

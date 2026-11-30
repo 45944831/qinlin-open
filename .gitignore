@@ -5,6 +5,19 @@
 
 !/.gitignore
 !/README.md
+!/PRODUCT.md
+!/DESIGN.md
+# .impeccable/ 同理：先放开目录，再挑设计系统的持久文件；运行期产物继续排除
+!/.impeccable/
+!/.impeccable/config.json
+!/.impeccable/design.json
+!/.impeccable/surfaces/
+.impeccable/audit/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/questions/
+.impeccable/config.local.json
+.impeccable/*.txt
 !/AndroidManifest.xml
 !/build-apk.py
 !/api-probe.py

@@ -69,6 +69,14 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- 状态细缝：门牌签名元素，位置固定在门号下方，颜色随状态变 -->
+    <View
+        android:id="@+id/w_seam"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:layout_marginTop="10dp"
+        android:background="@color/q_seam_off" />
+
     <!-- 主按钮：唯一能触发开门的控件，占满剩余高度 -->
     <TextView
         android:id="@+id/w_btn"

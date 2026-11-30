@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T02:50:23Z",
+  "title": "Design System: qinlin · 阳极氧化铝门牌",
+  "extensions": {
+    "colorMeta": {
+      "graphite": {
+        "role": "neutral",
+        "displayName": "石墨底",
+        "canonical": "#10161E",
+        "tonalRamp": ["#070A0E", "#0C1117", "#10161E", "#18212C", "#222D3A", "#2E3C4C", "#405365", "#5B7188"]
+      },
+      "aluminium": {
+        "role": "neutral",
+        "displayName": "铝面板",
+        "canonical": "#1B2430",
+        "tonalRamp": ["#0E131A", "#141B25", "#1B2430", "#26313F", "#324050", "#415267", "#566C84", "#738BA5"]
+      },
+      "seam-ready": {
+        "role": "primary",
+        "displayName": "就绪绿缝",
+        "canonical": "#3ECF8E",
+        "tonalRamp": ["#0A3A27", "#0C5A3C", "#126B3A", "#1F8B57", "#3ECF8E", "#6DE0AD", "#A3F0CB", "#D8FBE8"]
+      },
+      "press-red": {
+        "role": "primary",
+        "displayName": "朱红按压板",
+        "canonical": "#C8402F",
+        "tonalRamp": ["#3B100C", "#661D15", "#95271C", "#C8402F", "#D94A38", "#E57665", "#F0A99B", "#F9D8D1"]
+      },
+      "etch-light": {
+        "role": "neutral",
+        "displayName": "冷白蚀刻字",
+        "canonical": "#F2F5F9",
+        "tonalRamp": ["#39424F", "#5D6878", "#8494AA", "#A9B8CC", "#CBD6E5", "#E4EAF1", "#F2F5F9", "#FFFFFF"]
+      },
+      "link-dark": {
+        "role": "secondary",
+        "displayName": "链接蓝",
+        "canonical": "#8FB8F0",
+        "tonalRamp": ["#122A4C", "#1A3D6A", "#2F5FCC", "#4E83DA", "#8FB8F0", "#B3D0F6", "#D6E6FB", "#EEF5FE"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "门号展示", "purpose": "当前门号，面板内唯一最大字。" },
+      "tabular": { "displayName": "等宽表格数字", "purpose": "今日次数、响应耗时、门 ID、有效期，刷新时列宽不跳。" },
+      "caption": { "displayName": "说明文字", "purpose": "时间戳、标签、链接、注意文案；11sp 是可读下限。" }
+    },
+    "shadows": [
+      { "name": "banner-lift", "value": "0 4dp 4dp rgba(0,0,0,0.18)", "purpose": "成功横幅短暂抬起，收起后回到平贴。" }
+    ],
+    "motion": [
+      { "name": "press-in", "value": "90ms scale 0.97", "purpose": "按下瞬间的触觉外反馈。" },
+      { "name": "press-out", "value": "120ms scale 1.0", "purpose": "抬手回弹。" },
+      { "name": "seam-step", "value": "0ms / 90ms 两帧", "purpose": "状态细缝换色，不做渐变。" },
+      { "name": "reduce-motion", "value": "instant", "purpose": "系统「移除动画」开启时全部直接到位。" }
+    ],
+    "breakpoints": [
+      { "name": "phone-compact", "value": "360dp" },
+      { "name": "phone-wide", "value": "411dp" },
+      { "name": "tablet", "value": "600dp" }
+    ]
+  },
+  "components": [
+    {
+      "name": "朱红按压板",
+      "kind": "button",
+      "refersTo": "press-button",
+      "description": "全屏唯一主操作，夜里伸手就知道按哪里。",
+      "html": "<button class=\"ds-press\">开  门</button>",
+      "css": ".ds-press{background:#C8402F;color:#FFFFFF;border:1px solid #E0705E;border-radius:14dp;min-height:96dp;font-size:26sp;font-weight:700;letter-spacing:.16em;cursor:pointer}.ds-press:active{background:#9E2E22}"
+    },
+    {
+      "name": "门牌面板",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "不用阴影、靠发丝边分层的平贴面板。",
+      "html": "<div class=\"ds-panel\">1栋2单元</div>",
+      "css": ".ds-panel{background:#1B2430;color:#F2F5F9;border:1px solid #3A4656;border-radius:12dp;padding:18dp 20dp 16dp;font-size:26sp;font-weight:700}"
+    },
+    {
+      "name": "状态细缝",
+      "kind": "custom",
+      "refersTo": "status-seam",
+      "description": "位置固定、只换颜色的三态签名元素。",
+      "html": "<div class=\"ds-seam\"><i></i></div>",
+      "css": ".ds-seam{position:relative;height:2dp;background:#3ECF8E;margin-top:12dp}.ds-seam i{position:absolute;right:0;top:-3dp;width:2dp;height:8dp;background:#3ECF8E}"
+    },
+    {
+      "name": "次级按钮",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "冷灰底、深蓝字，不抢主按钮的朱红。",
+      "html": "<button class=\"ds-secondary\">发送验证码</button>",
+      "css": ".ds-secondary{background:#222C39;color:#8FB8F0;border:1px solid #4B5A6E;border-radius:12dp;min-height:46dp;font-size:14sp;cursor:pointer}"
+    },
+    {
+      "name": "数值指标",
+      "kind": "custom",
+      "refersTo": "tabular-metric",
+      "description": "等宽数字 + 小号标签，刷新时列宽不跳。",
+      "html": "<div class=\"ds-metric\"><b>12</b><span>今日开门</span></div>",
+      "css": ".ds-metric b{display:block;font-family:monospace;font-size:17sp;color:#F2F5F9}.ds-metric span{font-size:11sp;color:#96A6BC}"
+    }
+  ],
+  "narrative": {
+    "northStar": "会报状态的门牌",
+    "overview": "这是夜里在门口、单手、暗光下使用的一块私人门牌。石墨或拉丝银面板平贴页面，门号蚀刻在面板上；状态不是徽章、不是胶囊、也不是飘在角落的提示，而是门号正下方一条 2dp 的细缝——它永远在同一个位置，只换颜色。唯一的立体感来自朱红按压板：比面板略圆、略高，伸手就知道按哪里。系统拒绝两种默认：一是通用工具 App 的白卡片加蓝主按钮，二是把门牌做成复古道具。深色不是浅色的反色：夜间是这个世界的主场。",
+    "keyCharacteristics": [
+      "一处状态细缝，三态换色不移位",
+      "面板平贴、发丝描边、零堆叠阴影",
+      "一个朱红按压板，96–116dp，留在拇指弧内",
+      "系统字族六档；门号、有效期、时间用等宽表格数字",
+      "图形一律自绘，界面内不出现 Unicode 字形图标"
+    ],
+    "rules": [
+      { "name": "The Three-State Seam Rule", "body": "状态色只有三个语义：就绪绿、未就绪灰、在途/失败朱红；它们只出现在细缝和同语义的文字上，绝不拿去做装饰。", "section": "colors" },
+      { "name": "The Six-Step Rule", "body": "只允许 11 / 12 / 14 / 17 / 22 / 26sp 六档，字号不从屏幕局部另起炉灶。", "section": "typography" },
+      { "name": "The No-Nested-Card Rule", "body": "一层面板解决一组信息；面板内部用发丝线和留白分层，不再套第二张卡片。", "section": "layout" },
+      { "name": "The Flat-By-Default Rule", "body": "面板静止时 elevation 为 0，深度由底色差和 1px 发丝线表达。", "section": "elevation" }
+    ],
+    "dos": [
+      "Do 把状态变化先落在细缝上，再补文字说明；位置永远不变。",
+      "Do 让朱红只出现在开门按压板和在途/失败状态；一屏只一个视觉重心。",
+      "Do 用等宽字体排数字，刷新时列宽不跳。",
+      "Do 让深色模式拥有独立色值，而不是把浅色值反相。"
+    ],
+    "donts": [
+      "Don't 在面板里再套卡片、加渐变、加装饰性阴影。",
+      "Don't 用 ● / ✓ / ▸ 等 Unicode 字符充当图标；一律自绘。",
+      "Don't 用颜色单独表达「能不能开门」；读屏必须有对应文字。",
+      "Don't 为新控件另造字号或圆角；从既有阶梯里选。"
+    ]
+  }
+}

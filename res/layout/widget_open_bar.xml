@@ -63,6 +63,14 @@
             android:textSize="11sp" />
     </LinearLayout>
 
+    <!-- 横条没有门号下方的横向空间，细缝转成同样语义的竖向刻线 -->
+    <View
+        android:id="@+id/w_seam"
+        android:layout_width="2dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="6dp"
+        android:background="@color/q_seam_off" />
+
     <TextView
         android:id="@+id/w_btn"
         android:layout_width="wrap_content"

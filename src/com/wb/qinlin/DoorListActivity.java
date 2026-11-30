@@ -133,6 +133,9 @@ public class DoorListActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(fg);
         b.setTextSize(Ui.T_BODY);
+        // Button 原生 gravity 默认是 center_vertical|fill_horizontal（文字左对齐），
+        // 换自绘背景也去不掉；所有按钮显式居中（门行按钮随后会覆盖成 START，保留对勾排版）。
+        b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.rippled(this, bg, Ui.R_MD, 0));
         b.setMinHeight(dp(46));
         b.setLayoutParams(new LinearLayout.LayoutParams(
@@ -146,7 +149,7 @@ public class DoorListActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(C_SURFACE);
-        bg.setCornerRadius(dp(Ui.R_LG));
+        bg.setCornerRadius(dp(Ui.R_MD));
         bg.setStroke(dp(1), C_CARD_EDGE);
         card.setBackground(bg);
         card.setElevation(dp(14));
@@ -221,7 +224,7 @@ public class DoorListActivity extends Activity {
         skipBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 AppLog.w(AppLog.DOORS, "首次选门引导：用户选择稍后再说，先进入主界面");
-                toast("可随时点「门列表 ▸」来选择门");
+                toast("可随时点「切换门」来选择门");
                 finish();
             }
         });
@@ -482,7 +485,7 @@ public class DoorListActivity extends Activity {
                 String lastKind = "";
                 for (final QinlinApi.Door d : doors) {
                     if (!d.kind.equals(lastKind)) {
-                        TextView group = label("▸ " + d.kind + " 区域", Ui.T_BODY,
+                        TextView group = label(d.kind + " 区域", Ui.T_BODY,
                                 C_NAVY, true);
                         group.setPadding(0, dp(12), 0, dp(2));
                         doorsBox.addView(group);
@@ -546,6 +549,10 @@ public class DoorListActivity extends Activity {
                 on ? C_NAVY : C_STROKE));
         b.setTextColor(on ? Color.WHITE : C_NAVY);
         b.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        b.setText((on ? "✓  " : "     ") + text);
+        // 选中标记用自绘对勾，不用 ✓ 字形：读屏只读门名，视觉靠色块 + 勾。
+        b.setText(text);
+        b.setCompoundDrawablesWithIntrinsicBounds(
+                on ? Ui.check(this, Color.WHITE) : null, null, null, null);
+        b.setCompoundDrawablePadding(dp(6));
     }
 }

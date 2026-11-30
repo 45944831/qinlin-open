@@ -174,6 +174,8 @@ public class LogActivity extends Activity {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextColor(fg);
+        // Button 原生 gravity 默认左对齐，换自绘背景也去不掉；显式居中。
+        b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.rippled(this, bg, Ui.R_MD, 0));
         b.setTextSize(Ui.T_BODY_S);
         b.setPadding(dp(4), dp(6), dp(4), dp(6));
@@ -191,7 +193,7 @@ public class LogActivity extends Activity {
         root.setPadding(dp(16), dp(14), dp(16), dp(14));
         GradientDrawable card = new GradientDrawable();
         card.setColor(C_BG);
-        card.setCornerRadius(dp(Ui.R_LG));
+        card.setCornerRadius(dp(Ui.R_MD));
         card.setStroke(dp(1), C_STROKE);
         root.setBackground(card);
 
@@ -217,8 +219,11 @@ public class LogActivity extends Activity {
         // ---- 工具条 ----
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
-        filterBtn = smallButton("筛选：全部 ▸", C_FILTER_BG,
+        filterBtn = smallButton("筛选：全部", C_FILTER_BG,
                 C_NAVY);
+        filterBtn.setCompoundDrawablesWithIntrinsicBounds(
+                null, null, Ui.chevron(this, C_NAVY), null);
+        filterBtn.setCompoundDrawablePadding(dp(6));
         Button copyBtn = smallButton("复制最近", C_BLUE_SOFT,
                 C_NAVY);
         Button exportBtn = smallButton("导出文件", C_BLUE_SOFT,
@@ -242,7 +247,7 @@ public class LogActivity extends Activity {
         filterBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 filterIdx = (filterIdx + 1) % FILTERS.length;
-                filterBtn.setText("筛选：" + FILTERS[filterIdx] + " ▸");
+                filterBtn.setText("筛选：" + FILTERS[filterIdx]);
                 follow = true;
                 render();
             }
@@ -277,7 +282,7 @@ public class LogActivity extends Activity {
                                 AppLog.clear();
                                 AppLog.i(AppLog.SYS, "日志已清空（内存与本机文件都已重置）");
                                 filterIdx = 0;
-                                filterBtn.setText("筛选：全部 ▸");
+                                filterBtn.setText("筛选：全部");
                                 follow = true;
                                 render();
                                 Ui.snack(LogActivity.this, "日志已清空");

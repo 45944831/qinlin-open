@@ -828,6 +828,21 @@ public class OpenWidget extends AppWidgetProvider {
         }
     }
 
+    /**
+     * 状态细缝：与 App 内同一语义，位置固定、只换颜色。
+     * 个别 ROM 的 RemoteViews 反射桥不认 setBackgroundColor，静默降级为静态灰缝。
+     */
+    private static void applySeam(Context c, RemoteViews rv, State s) {
+        int color = s.busy ? c.getColor(R.color.q_seam_busy)
+                : s.openable() ? c.getColor(R.color.q_seam)
+                : c.getColor(R.color.q_seam_off);
+        try {
+            rv.setInt(R.id.w_seam, "setBackgroundColor", color);
+        } catch (Throwable ignored) {
+            AppLog.w(AppLog.UI, "组件状态细缝着色失败，保留默认色");
+        }
+    }
+
     /** 4×2 完整卡片。 */
     private static RemoteViews buildCard(Context c, State s) {
         RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_open);
@@ -843,6 +858,7 @@ public class OpenWidget extends AppWidgetProvider {
         rv.setTextColor(R.id.w_door, c.getColor(s.openable() ? R.color.q_ink : R.color.q_sub));
         rv.setTextColor(R.id.w_meta, c.getColor(s.openable() ? R.color.q_muted : R.color.q_blue));
         rv.setTextColor(R.id.w_dot, c.getColor(s.openable() ? R.color.q_green : R.color.q_faint));
+        applySeam(c, rv, s);
 
         applyButton(rv, s, btn, R.drawable.widget_btn_busy,
                 R.drawable.widget_btn_blue, "开 门", "开门中…", "打开应用");
@@ -938,6 +954,7 @@ public class OpenWidget extends AppWidgetProvider {
         rv.setTextColor(R.id.w_dot, c.getColor(s.openable() ? R.color.q_green : R.color.q_faint));
         rv.setTextViewText(R.id.w_meta, shortState(s));
         rv.setTextColor(R.id.w_meta, s.stateColor);
+        applySeam(c, rv, s);
 
         applyPill(rv, s, pill != 0 ? pill : R.drawable.widget_pill_red, "开 门", "开门中…");
         PendingIntent piConfig = configIntent(c, s.appWidgetId);

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.wb.qinlin"
     android:versionCode="2"
-    android:versionName="1.1">
+    android:versionName="1.2">
 
     <!-- versionCode/versionName 只是「没有 git 可用时」的兜底：
          正常构建由 build-apk.py 用版本参数注入（提交数 + 短 commit），

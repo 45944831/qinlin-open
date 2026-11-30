@@ -15,7 +15,7 @@
     ANDROID_SDK_ROOT       Android SDK 根目录（等同 ANDROID_HOME）
     ANDROID_BUILD_TOOLS    指定 build-tools 目录；没设则用 29.0.3，再不行取最新
     QINLIN_VERSION_CODE    覆盖 versionCode（默认取 git 提交数）
-    QINLIN_VERSION_NAME    覆盖 versionName（默认 1.1-<短 commit>）
+    QINLIN_VERSION_NAME    覆盖 versionName（默认 1.2-<短 commit>）
     QINLIN_KEYSTORE        指定签名密钥库（默认 build/debug.keystore，首次自动生成）
 
 产物：<项目根>/qinlin-open.apk
@@ -40,7 +40,7 @@ ANDROID_JAR = TOOLS / "android.jar"
 
 # 基线版本号：git 不可用时（例如源码压缩包）退回这两个值
 FALLBACK_VERSION_CODE = 2
-FALLBACK_VERSION_NAME = "1.1"
+FALLBACK_VERSION_NAME = "1.2"
 
 
 def _bin(root, name):
@@ -167,7 +167,7 @@ def git(*args):
 def build_version():
     """
     版本号注入：versionCode 用提交数（单调递增，覆盖安装一定认），
-    versionName 用 1.1-<短 commit>。以前两者一直是 1/1.0，
+    versionName 用 1.2-<短 commit>。以前两者一直是 1/1.0，
     十几次改动在系统「应用信息」里完全看不出来，也分不清手机上装的是哪一版。
     """
     code_env = os.environ.get("QINLIN_VERSION_CODE", "").strip()
@@ -186,7 +186,7 @@ def build_version():
     if name_env:
         name = name_env
     elif sha:
-        name = "1.1-" + sha + ("-" + dirty if dirty else "")
+        name = "1.2-" + sha + ("-" + dirty if dirty else "")
     else:
         name = FALLBACK_VERSION_NAME
     return code, name

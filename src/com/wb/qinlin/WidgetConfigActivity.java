@@ -383,6 +383,8 @@ public class WidgetConfigActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(Ui.T_BODY);
         b.setTextColor(fg);
+        // Button 原生 gravity 默认左对齐，换自绘背景也去不掉；显式居中。
+        b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.rippled(this, bg, Ui.R_MD, C_STROKE));
         b.setMinHeight(dp(46));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -412,7 +414,7 @@ public class WidgetConfigActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(C_SURFACE);
-        bg.setCornerRadius(dp(Ui.R_LG));
+        bg.setCornerRadius(dp(Ui.R_MD));
         bg.setStroke(dp(1), C_STROKE);
         card.setBackground(bg);
         card.setElevation(dp(14));

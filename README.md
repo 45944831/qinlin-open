@@ -74,7 +74,7 @@ python run-tests.py              # core 纯逻辑自检（33 条用例，不需�
 | `JAVA_HOME` | JDK 根目录 | 找 PATH 里的 `javac`，再退回历史路径 |
 | `ANDROID_SDK_ROOT` / `ANDROID_HOME` | Android SDK 根目录 | `C:\Program Files (x86)\Android\android-sdk` |
 | `ANDROID_BUILD_TOOLS` | 指定 build-tools 目录 | `build-tools/29.0.3`，不存在则取最新 |
-| `QINLIN_VERSION_CODE` / `QINLIN_VERSION_NAME` | 覆盖版本号 | 提交数 / `1.1-<短 commit>` |
+| `QINLIN_VERSION_CODE` / `QINLIN_VERSION_NAME` | 覆盖版本号 | 提交数 / `1.2-<短 commit>` |
 | `QINLIN_KEYSTORE` | 指定签名密钥库 | `build/debug.keystore`（首次自动生成） |
 
 **仓库不含 SDK 文件与签名私钥**，首次构建需准备 `android.jar`：
@@ -87,7 +87,7 @@ python -c "import zipfile; z=zipfile.ZipFile('platform-33_r02.zip'); open('andro
 
 > ⚠️ **签名密钥要备份**：`build/debug.keystore` 丢失后就再也无法覆盖升级，
 > 只能卸载重装（本机登录凭证会一起丢）。换正式分发时用 `QINLIN_KEYSTORE` 指向自己的 keystore 并离线保存。
-> 另外 `versionCode` 默认取 git 提交数，没有 `.git` 的源码压缩包会退回 Manifest 里的 `2 / 1.1`。
+> 另外 `versionCode` 默认取 git 提交数，没有 `.git` 的源码压缩包会退回 Manifest 里的 `2 / 1.2`。
 
 ## 使用
 
@@ -252,6 +252,8 @@ A：APPID / APP_SECRET / AES 密钥是上游公开协议常量（非个人凭证
 
 | 日期 | 内容 |
 | --- | --- |
+| 2026-11-30 · v1.2 | UI v2 层次修订（渐变面板 / 发光细缝 / chip 指标 / 立体按钮 / 青绿强调色）；修正三格指标与全部按钮的文字居中；语义版本 1.1 → 1.2 |
+| 2026-11-28 | 按 impeccable 完整重设计为「阳极氧化铝门牌」：石墨 / 拉丝银双色板、1px 发丝边、12dp 面板与 14dp 朱红按压板；固定位置的状态细缝（在线 / 未就绪 / 开门中三态）；门号与有效期改等宽表格数字；勾、箭头、圆点全部自绘替代 Unicode 字形；门卡去嵌套卡；四版小组件接同一套令牌并加 `w_seam`；新增 `PRODUCT.md` / `DESIGN.md` 设计文档 |
 | 2026-11-27 · P3 | 小组件补 `previewImage`：4 套版式各一张透明 PNG（旧启动器只认这个字段，选择器里不再空白），由 `tools/make-widget-previews.py` 用 Edge 无头模式按真实布局截图生成；开门按钮缩放松手、成功横幅、应用内提示条改读系统「动画时长缩放」，开了「移除动画」就直接到位，不缩、不闪 |
 | 2026-11-27 | 界面层按 impeccable 审计结论重做：语义色板收敛到 `res/values/colors.xml`（新增 `values-night` 深色主题，状态栏/导航栏与页面同色）；按钮改 RippleDrawable（圆角 + 涟漪 + 按压态）；圆角收敛为 8/12/16/胶囊四档、字号收敛为 11/12/14/17/22/26 六档；`C_MUTED`/`C_FAINT` 提到 AA 对比度；日志正文改等宽 12sp；补 `labelFor` / 门形图示读屏描述 / WindowInsets 通路；未登录补「登录后可以做什么」空态卡；Activity 内提示由 Toast 改为应用内提示条 |
 | 2026-11-26 | 第八轮代码审查全量修复：换账号清门分支不可达（手机号改为登录成功才与凭证同一次落盘）、登录/发短信在途防护、JSON `null` 不再被当成 `"null"` 凭证、HTTP 401 纳入 `SESSION_EXPIRED`、退出登录隐藏开门区；探活去掉持锁网络 IO 并区分「真失效 / 网络异常 / 网关无结论」（弱网不再误报重新登录）、探活结果校验凭证是否已被新登录替换；门列表刷新在途控制与回调存活检查、组件名草稿保留、`AppLog` 句柄泄漏、`Net.online` 切换空窗误拦、5xx 立即停止换姿势、响应体 4MB 上限 |
@@ -274,12 +276,15 @@ A：APPID / APP_SECRET / AES 密钥是上游公开协议常量（非个人凭证
 | `tests/CoreSelfTest.java` | core 包自检（38 条用例），`python run-tests.py` 直接跑 |
 | `src/com/wb/qinlin/Ui.java` | 设计基元：dp、字号/圆角阶梯、带涟漪的圆角背景、Toast 与应用内提示条 |
 | `res/values/colors.xml` | 全局语义色板（浅色）；四个界面与小部件共用，`values-night/` 为深色版本 |
+| `PRODUCT.md` | 产品事实：用户场景、硬约束、成功判据与品牌边界（impeccable 设计流程的输入） |
+| `DESIGN.md` | 视觉系统：门牌世界的令牌、类型阶梯、形状与组件规则；`.impeccable/design.json` 为机器可读扩展 |
 | `res/drawable-xxhdpi/` | 小组件选择器预览图（`previewImage`，@3x），由脚本生成，改布局后重跑即可 |
 | `res/` | XML 布局 / drawable / 小组件配置 |
 | `tools/make-widget-previews.py` | 用系统 Edge 无头模式把复刻布局截图成透明 PNG（本机无 PIL，纯离线） |
 | `build-apk.py` | 离线构建脚本（SDK/JDK 走环境变量，版本号由 git 注入） |
 | `run-tests.py` | 零依赖测试入口（只需 JDK，不需要 Android SDK） |
 | `docs/DEVLOG.md` | 完整排查与真机实测记录（按时间追加，已脱敏） |
+| `docs/UI-CHANGES.md` | 本次整套重设计的变更说明：前后对比、设计令牌、验证结论与维护入口 |
 | `docs/API-CONTRACT.md` | 真实接口契约、官方 APK 路径清单、备用路径与防失效规则 |
 | `docs/api-baseline.json` | 无凭证探测基线（15 条） |
 | `api-probe.py` | 接口探测脚本：`python api-probe.py`，无凭证、只读、不触发开门 |

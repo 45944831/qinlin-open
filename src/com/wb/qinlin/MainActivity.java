@@ -58,11 +58,14 @@ public class MainActivity extends Activity {
     private int C_BG, C_SURFACE, C_INK, C_SUB, C_MUTED, C_FAINT;
     private int C_BLUE, C_BLUE_FILL, C_RED, C_GREEN, C_NAVY, C_STEEL, C_FAIL;
     private int C_DOOR_BG, C_DOOR_BG_OFF, C_BLUE_SOFT, C_STROKE, C_RETRY_BG, C_RETRY_INK;
-    private int C_TOGGLE_BG, C_TOGGLE_EDGE, C_LOGOUT_EDGE, C_CARD_EDGE;
+    private int C_TOGGLE_BG, C_TOGGLE_EDGE, C_LOGOUT_EDGE, C_EDGE;
     private int C_PILL_ON, C_PILL_OFF, C_LAST_BG, C_LAST_EDGE;
     private int C_METRIC_DIV, C_HAIRLINE, C_BANNER_1, C_BANNER_2, C_BANNER_EDGE, C_BANNER_SUB;
     private int C_HANDLE_OFF, C_BTN_TOP, C_BTN_BOTTOM, C_BTN_EDGE, C_BTN_PRESS_BOTTOM;
     private int C_BTN_PRESS_EDGE, C_BTN_OFF_BOTTOM;
+    private int C_SEAM, C_SEAM_OFF, C_SEAM_BUSY;
+    private int C_SURFACE_TOP, C_SURFACE_BOTTOM, C_HIGHLIGHT, C_BG_GLOW;
+    private int C_CHIP_TOP, C_CHIP_BOTTOM, C_CHIP_EDGE, C_ACCENT;
 
     private void loadPalette() {
         C_BG = getColor(R.color.q_bg);
@@ -87,7 +90,7 @@ public class MainActivity extends Activity {
         C_TOGGLE_BG = getColor(R.color.q_toggle_bg);
         C_TOGGLE_EDGE = getColor(R.color.q_toggle_edge);
         C_LOGOUT_EDGE = getColor(R.color.q_logout_edge);
-        C_CARD_EDGE = getColor(R.color.q_edge);
+        C_EDGE = getColor(R.color.q_edge);
         C_PILL_ON = getColor(R.color.q_pill_on);
         C_PILL_OFF = getColor(R.color.q_pill_off);
         C_LAST_BG = getColor(R.color.q_last_bg);
@@ -105,6 +108,17 @@ public class MainActivity extends Activity {
         C_BTN_PRESS_BOTTOM = getColor(R.color.q_btn_press_bottom);
         C_BTN_PRESS_EDGE = getColor(R.color.q_btn_press_edge);
         C_BTN_OFF_BOTTOM = getColor(R.color.q_btn_off_bottom);
+        C_SEAM = getColor(R.color.q_seam);
+        C_SEAM_OFF = getColor(R.color.q_seam_off);
+        C_SEAM_BUSY = getColor(R.color.q_seam_busy);
+        C_SURFACE_TOP = getColor(R.color.q_surface_top);
+        C_SURFACE_BOTTOM = getColor(R.color.q_surface_bottom);
+        C_HIGHLIGHT = getColor(R.color.q_highlight);
+        C_BG_GLOW = getColor(R.color.q_bg_glow);
+        C_CHIP_TOP = getColor(R.color.q_chip_top);
+        C_CHIP_BOTTOM = getColor(R.color.q_chip_bottom);
+        C_CHIP_EDGE = getColor(R.color.q_chip_edge);
+        C_ACCENT = getColor(R.color.q_accent);
     }
 
     /** 记录卡默认展示行数；点「展开」一次展开到 20 行（再多对「上次开成没成」没有意义）。 */
@@ -194,6 +208,8 @@ public class MainActivity extends Activity {
     private TextView selectedDoorTv;
     private TextView doorStateTv;
     private TextView doorMetaTv;
+    /** 门牌状态细缝：位置固定，只在线 / 未就绪 / 开门中三态之间换色。 */
+    private View doorSeam;
     private GradientDrawable doorCardBg;
     private GradientDrawable doorPlateBg;
     private GradientDrawable doorHandleBg;
@@ -214,6 +230,7 @@ public class MainActivity extends Activity {
     private LinearLayout accountBox;
     private TextView accountTv;
     private TextView communityTv;
+    private TextView avatarTv;
     /** 开门区（门卡片 + 主按钮下方的记录卡）：整体随登录态显示/隐藏。 */
     private LinearLayout openArea;
 
@@ -482,6 +499,9 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(fg);
         b.setTextSize(Ui.T_BODY);
+        // Button 的原生默认 gravity 是 center_vertical|fill_horizontal（文字水平填充＝左对齐）。
+        // 换了自绘背景也换不掉这个默认值，所有按钮都显式居中，开门大按钮尤其明显。
+        b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.rippled(this, bg, Ui.R_MD, 0));
         b.setMinHeight(dp(46));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -492,26 +512,25 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 开门主按钮的三态背景：默认红渐变、按压深红、请求中置灰。
-     * 大圆角让拇指落点更明确，也替掉系统 Button 默认方角的生硬感。
+     * 开门主按钮的三态背景：朱红渐变 + 顶部高光边，按压深红，请求中置灰。
+     * 纯平色在屏幕上像一块贴纸；两档红 + 1px 亮边让它重新有了「可按下去」的体积。
+     * 两端白字对比度均 >= 4.5:1（浅 4.53 / 5.44，深 4.50 / 5.97）。
      */
     private StateListDrawable makeOpenButtonDrawable() {
         GradientDrawable normal = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] { C_BTN_TOP, C_BTN_BOTTOM });
-        normal.setCornerRadius(dp(Ui.R_LG));
+        normal.setCornerRadius(dp(Ui.R_PRESS));
         normal.setStroke(dp(1), C_BTN_EDGE);
 
-        GradientDrawable pressed = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { C_BTN_BOTTOM, C_BTN_PRESS_BOTTOM });
-        pressed.setCornerRadius(dp(Ui.R_LG));
-        pressed.setStroke(dp(2), C_BTN_PRESS_EDGE);
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setColor(C_BTN_PRESS_BOTTOM);
+        pressed.setCornerRadius(dp(Ui.R_PRESS));
+        pressed.setStroke(dp(1), C_BTN_PRESS_EDGE);
 
-        GradientDrawable disabled = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { C_FAINT, C_BTN_OFF_BOTTOM });
-        disabled.setCornerRadius(dp(Ui.R_LG));
+        GradientDrawable disabled = new GradientDrawable();
+        disabled.setColor(C_BTN_OFF_BOTTOM);
+        disabled.setCornerRadius(dp(Ui.R_PRESS));
         disabled.setStroke(dp(1), C_STEEL);
 
         StateListDrawable s = new StateListDrawable();
@@ -521,11 +540,17 @@ public class MainActivity extends Activity {
         return s;
     }
 
+    /** 状态细缝只换颜色，不换位置；读屏语义由旁边的文字承担，不靠颜色单独传意。 */
+    private void setSeam(int color) {
+        if (doorSeam != null) Ui.setSeamColor(doorSeam, color);
+    }
+
     /** 开门请求期间把按钮就地置为「开门中…」并禁用（StateListDrawable 自动切灰）。 */
     private void applyOpenButtonState(boolean busy, String label) {
         if (openBtn == null) return;
         openBtn.setEnabled(!busy);
         openBtn.setText(label);
+        if (busy) setSeam(C_SEAM_BUSY);
         if (busy) {
             openBtn.animate().cancel();
             openBtn.setScaleX(1f);
@@ -548,11 +573,21 @@ public class MainActivity extends Activity {
                 if (!uiAlive()) return;
                 opening = false;
                 if (resetOpenBtnTask != null) uiHandler.removeCallbacks(resetOpenBtnTask);
-                applyOpenButtonState(false, success ? "已开门 ✓" : "开  门");
+                applyOpenButtonState(false, success ? "已开门" : "开  门");
+                // 开门结果先在细缝上停两秒，再回落到「门在不在线」的常态。
+                setSeam(success ? C_SEAM : C_SEAM_BUSY);
+                uiHandler.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (uiAlive()) refreshDoorLabelUi();
+                    }
+                }, 2000);
                 if (openBtn != null) {
                     openBtn.animate().cancel();
                     openBtn.setScaleX(1f);
                     openBtn.setScaleY(1f);
+                    // 开门期间按钮是 disabled，触控监听不会收到 ACTION_UP，阴影会停在按下态。
+                    // 结果回来时主动恢复，避免成功提示过后按钮还「陷着」。
+                    openBtn.setElevation(dp(10));
                 }
                 if (success) {
                     resetOpenBtnTask = new Runnable() {
@@ -610,14 +645,14 @@ public class MainActivity extends Activity {
 
         doorCardBg = new GradientDrawable();
         doorCardBg.setColor(C_DOOR_BG);
-        doorCardBg.setCornerRadius(dp(Ui.R_LG));
-        doorCardBg.setStroke(dp(2), C_BLUE);
+        doorCardBg.setCornerRadius(dp(Ui.R_MD));   // 面板 12dp，与本世界一致
+        doorCardBg.setStroke(dp(1), C_EDGE);       // 发丝边，不再用蓝描边抢门号
         icon.setBackground(doorCardBg);
 
         doorPlateBg = new GradientDrawable();
         doorPlateBg.setColor(Color.TRANSPARENT);
         doorPlateBg.setCornerRadius(dp(Ui.R_SM));
-        doorPlateBg.setStroke(dp(2), C_BLUE);
+        doorPlateBg.setStroke(dp(1), C_SEAM_OFF);
         View plate = new View(this);
         plate.setBackground(doorPlateBg);
         icon.addView(plate, new FrameLayout.LayoutParams(dp(28), dp(38), Gravity.CENTER));
@@ -759,6 +794,9 @@ public class MainActivity extends Activity {
         openBtn.setTextSize(Ui.T_DISPLAY);
         openBtn.setTypeface(Typeface.DEFAULT_BOLD);
         openBtn.setBackground(makeOpenButtonDrawable());
+        // 阴影交给系统 elevation：API 21+ 原生支持，圆角 outline 由背景自动推导，
+        // 不需要自绘 shadow layer（那会让文字也发虚）。按压收回的动作在下方触控监听里做。
+        openBtn.setElevation(dp(10));
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int btnH = Math.max(dp(96), Math.min(dp(116), (int) (screenH * 0.13f)));
         LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(
@@ -780,19 +818,24 @@ public class MainActivity extends Activity {
                 // 系统开了「移除动画」就不做缩放下压：动画时长缩放为 0 时它不会消失，
                 // 而是让按钮一步缩到 97% 停在那里——一个静止的变形，比不动更碍眼。
                 // 触觉反馈和涟漪不受影响，按下的确认感仍然在。
+                // 无论动画开关如何，按压都收阴影——这是状态反馈，不是装饰动效。
+                boolean down = e.getAction() == MotionEvent.ACTION_DOWN;
+                boolean up = e.getAction() == MotionEvent.ACTION_UP
+                        || e.getAction() == MotionEvent.ACTION_CANCEL;
+                if (down) v.setElevation(dp(3));
+                if (up) v.setElevation(dp(10));
                 if (!Ui.motionOn(MainActivity.this)) {
-                    if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                    if (down) {
                         // 按住期间用户改了系统设置时可能残留缩放，按下这一下顺手复位。
                         v.setScaleX(1f);
                         v.setScaleY(1f);
                     }
                     return false;
                 }
-                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                if (down) {
                     v.animate().cancel();
                     v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
-                } else if (e.getAction() == MotionEvent.ACTION_UP
-                        || e.getAction() == MotionEvent.ACTION_CANCEL) {
+                } else if (up) {
                     v.animate().cancel();
                     v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
                 }
@@ -818,6 +861,7 @@ public class MainActivity extends Activity {
         logToggle.setTextSize(Ui.T_BODY);
         logToggle.setTypeface(Typeface.DEFAULT_BOLD);
         logToggle.setTextColor(C_NAVY);
+        logToggle.setGravity(Gravity.CENTER);   // Button 原生默认左对齐，显式居中
         GradientDrawable toggleBg = new GradientDrawable();
         toggleBg.setColor(C_TOGGLE_BG);
         toggleBg.setCornerRadius(dp(Ui.R_MD));
@@ -837,7 +881,7 @@ public class MainActivity extends Activity {
         });
         updateLogToggleText();
         // 未登录态的组件设置入口（详见字段注释）：默认隐藏，由 applyLoginStateUi 按需显示
-        widgetCfgLink = label("组件设置（改名 / 换色 / 绑门）▸", Ui.T_CAPTION, C_BLUE, true);
+        widgetCfgLink = Ui.action(this, "组件设置（改名 / 换色 / 绑门）", C_BLUE);
         widgetCfgLink.setGravity(Gravity.CENTER);
         widgetCfgLink.setPadding(0, dp(10), 0, dp(2));
         widgetCfgLink.setOnClickListener(new View.OnClickListener() {
@@ -877,7 +921,8 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { dismissOpenedBanner(); }
         });
         rootLayer.addView(openBanner);
-        rootLayer.setBackgroundColor(C_BG);   // 边衬留白处也要是页面底色
+        // 页面底：顶部一点环境径向光，往下淡出成纯底色。极轻，只为把卡片从背景里托出来。
+        rootLayer.setBackground(Ui.ambient(this, C_BG_GLOW, C_BG, getResources().getDisplayMetrics().heightPixels));
         setContentView(rootLayer);
         applyWindowInsets(rootLayer);        // 见方法注释：targetSdk 33 下读到 0，不影响现有布局
 
@@ -896,9 +941,21 @@ public class MainActivity extends Activity {
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(0, dp(2), 0, 0);
 
+        // 圆角头像牌：用小区名首字，给顶栏一个视觉锚点，也把「这是谁家」前置。
+        avatarTv = label("门", Ui.T_BODY, Color.WHITE, true);
+        avatarTv.setGravity(Gravity.CENTER);
+        avatarTv.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
+        avatarTv.setBackground(Ui.rippled(this, C_BLUE_FILL, Ui.R_MD, 0));
+        avatarTv.setElevation(dp(4));
+        box.addView(avatarTv);
+
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        accountTv = label("● 已登录", Ui.T_CAPTION, C_GREEN, true);
+        info.setPadding(dp(9), 0, 0, 0);
+        accountTv = label("已登录", Ui.T_CAPTION, C_SEAM, true);
+        accountTv.setCompoundDrawablesWithIntrinsicBounds(
+                Ui.dot(this, C_SEAM, 6), null, null, null);
+        accountTv.setCompoundDrawablePadding(dp(6));
         info.addView(accountTv);
         communityTv = label("小区：—", Ui.T_TITLE, C_INK, true);
         communityTv.setPadding(0, dp(3), 0, 0);
@@ -937,7 +994,7 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(Ui.roundRect(this, C_SURFACE, Ui.R_LG, 1, C_CARD_EDGE));
+        card.setBackground(Ui.roundRect(this, C_SURFACE, Ui.R_MD, 1, C_EDGE));
         card.setElevation(dp(1));
 
         card.addView(label("登录后可以做什么", Ui.T_BODY, C_INK, true));
@@ -984,13 +1041,16 @@ public class MainActivity extends Activity {
     private LinearLayout buildDoorCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(13), dp(14), dp(11));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(C_SURFACE);
-        bg.setCornerRadius(dp(Ui.R_LG));
-        bg.setStroke(dp(1), C_CARD_EDGE);
-        card.setBackground(bg);
-        card.setElevation(dp(1));
+        card.setPadding(dp(20), dp(18), dp(20), dp(16));
+        // 面板：12dp 渐变（上浅下深）+ 1px 描边 + 6dp 柔和投影。
+        // 之前刻意 elevation 0 + 纯色，远看就是一块贴纸；现在恢复一层光和一层影，
+        // 但仍不用大圆角、高饱和渐变，保持门牌的克制。
+        card.setBackground(Ui.panel(this, C_SURFACE_TOP, C_SURFACE_BOTTOM, C_EDGE, Ui.R_MD));
+        card.setElevation(dp(6));
+
+        TextView eyebrow = label("当前门 · CURRENT DOOR", Ui.T_CAPTION, C_ACCENT, true);
+        eyebrow.setPadding(0, 0, 0, dp(2));
+        card.addView(eyebrow);
 
         // 门形图示 + 门名 / 区域 + 在线胶囊
         LinearLayout row1 = new LinearLayout(this);
@@ -1001,14 +1061,22 @@ public class MainActivity extends Activity {
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setPadding(dp(13), 0, dp(4), 0);
-        selectedDoorTv = label("尚未选择门", Ui.T_HEADLINE, C_INK, true);
+        selectedDoorTv = label("尚未选择门", Ui.T_DISPLAY, C_INK, true);
         selectedDoorTv.setMaxLines(2);
-        selectedDoorTv.setLineSpacing(0, 1.1f);
+        selectedDoorTv.setLineSpacing(0, 1.05f);
         info.addView(selectedDoorTv);
+
+        // 状态细缝：全屏唯一的状态指示器，位置永远在门号正下方，只换颜色不换位置。
+        doorSeam = Ui.seam(this, C_SEAM);
+        LinearLayout.LayoutParams seamLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        seamLp.topMargin = dp(12);
+        info.addView(doorSeam, seamLp);
+
         doorStateTv = label("", Ui.T_BODY_S, C_SUB, false);
         doorStateTv.setTextSize(Ui.T_BODY_S);
         doorStateTv.setMaxLines(2);
-        doorStateTv.setPadding(0, dp(5), 0, 0);
+        doorStateTv.setPadding(0, dp(9), 0, 0);
         info.addView(doorStateTv);
         row1.addView(info, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1029,15 +1097,11 @@ public class MainActivity extends Activity {
         LinearLayout lastRow = new LinearLayout(this);
         lastRow.setOrientation(LinearLayout.HORIZONTAL);
         lastRow.setGravity(Gravity.CENTER_VERTICAL);
-        lastRow.setPadding(dp(11), dp(9), dp(11), dp(9));
-        GradientDrawable lastBg = new GradientDrawable();
-        lastBg.setColor(C_LAST_BG);
-        lastBg.setCornerRadius(dp(Ui.R_MD));
-        lastBg.setStroke(dp(1), C_LAST_EDGE);
-        lastRow.setBackground(lastBg);
+        lastRow.setPadding(0, dp(10), 0, 0);
+        // 不在门牌里再套一张卡片：面板内部只用一条发丝线分层。
+        card.addView(divider(dp(14)));
         LinearLayout.LayoutParams lastLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lastLp.topMargin = dp(11);
         card.addView(lastRow, lastLp);
 
         lastRow.addView(label("上次开门", Ui.T_CAPTION, C_SUB, false));
@@ -1093,14 +1157,14 @@ public class MainActivity extends Activity {
         doorMetaTv.setEllipsize(TextUtils.TruncateAt.END);
         bottom.addView(doorMetaTv, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView widgetCfgTv = label("组件设置 ▸", Ui.T_CAPTION, C_BLUE, true);
+        TextView widgetCfgTv = Ui.action(this, "组件设置", C_BLUE);
         widgetCfgTv.setTextSize(Ui.T_CAPTION);
         widgetCfgTv.setPadding(dp(10), dp(6), dp(6), dp(6));
         widgetCfgTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openWidgetConfig(); }
         });
         bottom.addView(widgetCfgTv);
-        TextView switchTv = label("切换门 ▸", Ui.T_CAPTION, C_BLUE, true);
+        TextView switchTv = Ui.action(this, "切换门", C_BLUE);
         switchTv.setTextSize(Ui.T_BODY_S);
         switchTv.setPadding(dp(8), dp(6), 0, dp(6));
         switchTv.setOnClickListener(new View.OnClickListener() {
@@ -1128,12 +1192,19 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 一列指标（小标题 + 数值），返回数值 TextView 供刷新。 */
+    /** 一格指标：小标题 + 数值，装在独立的 chip 里，和面板形成第二层。 */
     private TextView addMetric(LinearLayout parent, String key) {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(label(key, Ui.T_CAPTION, C_MUTED, false));
+        col.setGravity(Gravity.CENTER_HORIZONTAL);   // 独立 chip 内，标题与数值都居中
+        col.setPadding(dp(10), dp(9), dp(10), dp(9));
+        col.setBackground(Ui.chip(this, C_CHIP_TOP, C_CHIP_BOTTOM, C_CHIP_EDGE, Ui.R_MD));
+        TextView k = label(key, Ui.T_CAPTION, C_MUTED, false);
+        k.setGravity(Gravity.CENTER);
+        col.addView(k);
         TextView v = label("—", Ui.T_TITLE, C_INK, true);
+        v.setGravity(Gravity.CENTER);
+        Ui.mono(v);                 // 数值用等宽表格数字，刷新时列宽不跳
         v.setPadding(0, dp(3), 0, 0);
         col.addView(v);
         parent.addView(col, new LinearLayout.LayoutParams(
@@ -1141,12 +1212,11 @@ public class MainActivity extends Activity {
         return v;
     }
 
+    /** chip 之间只留间距，不用竖线——有了独立底，线就多余了。 */
     private void addMetricDivider(LinearLayout parent) {
-        View d = new View(this);
-        d.setBackgroundColor(C_METRIC_DIV);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(1), dp(26));
-        lp.setMargins(dp(9), dp(8), dp(9), 0);
-        parent.addView(d, lp);
+        View gap = new View(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(8), dp(1));
+        parent.addView(gap, lp);
     }
 
     /** 1px 分隔线，带顶部外边距（用来替代层层嵌套的卡片边框）。 */
@@ -1167,8 +1237,8 @@ public class MainActivity extends Activity {
         card.setPadding(dp(14), dp(10), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(C_SURFACE);
-        bg.setCornerRadius(dp(Ui.R_LG));
-        bg.setStroke(dp(1), C_CARD_EDGE);
+        bg.setCornerRadius(dp(Ui.R_MD));
+        bg.setStroke(dp(1), C_EDGE);
         card.setBackground(bg);
         card.setElevation(dp(1));
 
@@ -1179,7 +1249,7 @@ public class MainActivity extends Activity {
         title.setTextSize(Ui.T_BODY);
         head.addView(title, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        recordsMoreTv = label("展开 ▸", Ui.T_CAPTION, C_BLUE, true);
+        recordsMoreTv = Ui.action(this, "展开", C_BLUE);
         recordsMoreTv.setTextSize(Ui.T_BODY_S);
         recordsMoreTv.setPadding(dp(12), dp(6), 0, dp(6));
         recordsMoreTv.setOnClickListener(new View.OnClickListener() {
@@ -1263,10 +1333,13 @@ public class MainActivity extends Activity {
             // 展开完仍是「全部 ▸」，永远看不到「收起 ▴」，而点了也只给 10 条（名不副实）。
             // 现在按「当前是否展开」决定文案，两个状态各对应一个动作。
             if (recordsLimit > DEFAULT_RECORDS) {
-                recordsMoreTv.setText("收起 ▴");
+                recordsMoreTv.setText("收起");
+                recordsMoreTv.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
                 recordsMoreTv.setVisibility(View.VISIBLE);
             } else if (total > DEFAULT_RECORDS) {
-                recordsMoreTv.setText("展开 ▸");
+                recordsMoreTv.setText("展开");
+                recordsMoreTv.setCompoundDrawablesWithIntrinsicBounds(
+                        null, null, Ui.chevron(this, C_BLUE), null);
                 recordsMoreTv.setVisibility(View.VISIBLE);
             } else {
                 recordsMoreTv.setVisibility(View.GONE);
@@ -1338,26 +1411,24 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    /** 顶部「已开门」横幅：绿色渐变卡片 + 白色圆形对勾 + 主副文案。 */
+    /** 顶部「已开门」横幅：同色状态牌 + 自绘对勾 + 主副文案，不做渐变。 */
     private View makeOpenBanner() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        bg.setColors(new int[] { C_BANNER_1, C_BANNER_2 });
-        bg.setCornerRadius(dp(Ui.R_LG));
+        bg.setColor(C_BANNER_1);
+        bg.setCornerRadius(dp(Ui.R_MD));
         bg.setStroke(dp(1), C_BANNER_EDGE);
         bar.setBackground(bg);
-        bar.setElevation(dp(12));
+        bar.setElevation(dp(4));
 
         TextView mark = new TextView(this);
-        mark.setText("✓");
-        mark.setTextSize(20);
-        mark.setTypeface(Typeface.DEFAULT_BOLD);
+        // 自绘对勾：不靠 ✓ 字形，读屏也只读一次「已开门」。
+        mark.setCompoundDrawablesWithIntrinsicBounds(
+                Ui.check(this, C_BANNER_2), null, null, null);
         mark.setGravity(Gravity.CENTER);
-        mark.setTextColor(C_BANNER_2);   // 白圆上的深绿勾；不能用 C_GREEN，深色下会变成亮绿
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(Color.WHITE);
@@ -1642,11 +1713,14 @@ public class MainActivity extends Activity {
             // 放在账号行而不是门卡底行：语义上属于「登录态」，宽度也够，不会被省略号截掉。
             String ttlText = Prefs.sessionTtlText(MainActivity.this);
             boolean soon = Prefs.sessionTtlRemainSeconds(MainActivity.this) < 30L * 86400L;
-            accountTv.setText("● 已登录 · " + maskPhone(Prefs.phone(MainActivity.this))
+            accountTv.setText("已登录 · " + maskPhone(Prefs.phone(MainActivity.this))
                     + (ttlText.length() == 0 ? ""
                         : soon ? " · 凭证仅剩 " + ttlText : " · 凭证 " + ttlText));
             String cname = Prefs.communityName(MainActivity.this);
             communityTv.setText(cname.length() > 0 ? cname : "读取中…");
+            if (avatarTv != null) {
+                avatarTv.setText(cname.length() > 0 ? cname.substring(0, 1) : "门");
+            }
         }
         refreshStats();        // 记录 / 指标跟着登录态一起刷新（本机数据）
         centerOpenButton();   // 登录态切换会改变上方高度，重新校正按钮位置
@@ -2038,23 +2112,25 @@ public class MainActivity extends Activity {
             // 在线胶囊：Unknown 时不硬说「离线」，只显示「在线」或原始值
             boolean isOnline = "online".equalsIgnoreCase(online) || online.length() == 0;
             doorTagTv.setText(isOnline ? "在线" : online);
-            doorTagTv.setTextColor(isOnline ? C_GREEN : C_FAIL);
+            doorTagTv.setTextColor(isOnline ? C_SEAM : C_FAIL);
             if (onlinePillBg != null) {
                 onlinePillBg.setColor((isOnline ? C_PILL_ON : C_PILL_OFF));
             }
             doorTagTv.setVisibility(View.VISIBLE);
+            setSeam(isOnline ? C_SEAM : C_SEAM_OFF);
         } else {
             selectedDoorTv.setText("尚未选择门");
             doorStateTv.setText("点下方「切换门」选一扇，选中的门会显示在这里");
             doorStateTv.setTextColor(C_STEEL);
             doorMetaTv.setText("登录后可选择要控制的门");
             doorTagTv.setVisibility(View.GONE);
+            setSeam(C_SEAM_OFF);
         }
         // 门形图示随选中态换色（刷新/重启后依旧一致）
         doorCardBg.setColor(on ? C_DOOR_BG : C_DOOR_BG_OFF);
-        doorCardBg.setStroke(dp(2), (on ? C_BLUE : C_FAINT));
-        doorPlateBg.setStroke(dp(2), (on ? C_BLUE : C_FAINT));
-        doorHandleBg.setColor((on ? C_RED : C_HANDLE_OFF));
+        doorCardBg.setStroke(dp(1), C_EDGE);
+        doorPlateBg.setStroke(dp(1), (on ? C_SEAM : C_HANDLE_OFF));
+        doorHandleBg.setColor((on ? C_SEAM_BUSY : C_HANDLE_OFF));
         // 读屏用户看不到颜色变化，用一句描述把「能不能开」这件事说清楚
         if (doorGlyph != null) {
             String desc;
@@ -2098,7 +2174,7 @@ public class MainActivity extends Activity {
         }
         if (cid <= 0 || did <= 0) {
             AppLog.w(AppLog.OPEN, trace, "前置校验失败：未选择门 cid=" + cid + " did=" + did);
-            notifyUser("请先点「切换门 ▸」选一扇门");
+            notifyUser("请先点「切换门」选一扇门");
             return;
         }
         if (savedFp.length() == 0) {
