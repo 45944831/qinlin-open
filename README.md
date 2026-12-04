@@ -48,14 +48,15 @@
 - [版本记录](#版本记录)
 - [源码结构](#源码结构)
 
-**验收状态（2026-11-26 更新）**：11-11 首次真机开门成功；11-12 定位「账号维度单会话互踢」
+**验收状态（2026-12-04 更新）**：11-11 首次真机开门成功；11-12 定位「账号维度单会话互踢」
 并改为按需探活；11-16 完成两批优化（安全/协议对齐 + 信息补全）并真机验证：冷启动读到 `checkLogin`
 有效期 `7776000` 秒（90 天）、门列表解析出全部字段、开门耗时无回归（0.2–0.3 s）。11-18 新增小组件
 设置浮层与 1×1 名字自适应，真机反馈的颜色区对齐、选门按钮文案、多组件点击串扰均已修正并打包复验。
 11-23 / 11-26 完成五轮全网扫描：三个参考仓库无新增提交，官方 App 升至 5.3.3 但无协议/签名变更，
 **未发现新的可用优化，维持现状**。12-04 补齐 P0/P1 测试：把协议签名/加密、门列表解析、错误码分支、
 日志脱敏、密文格式等纯逻辑抽到 `core/`（生产代码委托调用，零 Android 依赖），自检从 38 条增至 118 条，
-并新增资源一致性检查；全程不需连真机。
+并新增资源一致性检查；全程不需连真机。同日补齐 P2：`verify-apk.py` 把产物校验（结构/版本与 git 一致/
+v2+v3 签名）脚本化，CI 只跑纯逻辑自检；**APK 只在本地构建，不进仓库**。
 **仍未能端到端验证**：121 / 5xx / 弱网超时的真实上游触发（判定逻辑已用伪造响应覆盖，但要上游实际
 出问题才能走完整链路）；以及耗电对比。
 
@@ -63,10 +64,15 @@
 
 ```bash
 python build-apk.py              # 产物 qinlin-open.apk（debug 签名）
+python tools/verify-apk.py       # 验证产物：结构/版本与 git 一致/v2+v3 签名
 adb install -r qinlin-open.apk
 
 python run-tests.py              # core 纯逻辑自检（118 条）+ 资源一致性检查，不需要 Android 设备
 ```
+
+> **APK 只在本地构建与验证，不上传 GitHub。** 仓库里的 CI 只跑纯逻辑自检与资源检查。
+> 注意：版本号由 git 提交数与短 commit 注入——**提交后必须重新 `build-apk.py`**，
+> 否则 `verify-apk.py` 会报 "versionCode ≠ 期望 / versionName 不含当前 commit"（这正是防版本错配的设计）。
 
 依赖 JDK 17、Android SDK `build-tools`、`tools/android.jar`（API 33）。
 **换机器不用改代码**，按下面任一方式指定路径即可：
@@ -286,6 +292,8 @@ A：APPID / APP_SECRET / AES 密钥是上游公开协议常量（非个人凭证
 | `build-apk.py` | 离线构建脚本（SDK/JDK 走环境变量，版本号由 git 注入） |
 | `run-tests.py` | 零依赖测试入口（只需 JDK，不需要 Android SDK）：跑 core 自检 + 资源一致性检查 |
 | `tools/check-resources.py` | 资源静态检查：R.xxx / @xxx 引用是否有定义、深浅色键配对、组件预览图齐全 |
+| `tools/verify-apk.py` | APK 产物验证：大小/结构/版本与 git 一致/v2+v3 签名；`python tools/verify-apk.py` |
+| `.github/workflows/tests.yml` | CI 只跑 `run-tests.py`；不构建 APK、不跑依赖外网的 api-probe |
 | `docs/DEVLOG.md` | 完整排查与真机实测记录（按时间追加，已脱敏） |
 | `docs/UI-CHANGES.md` | 本次整套重设计的变更说明：前后对比、设计令牌、验证结论与维护入口 |
 | `docs/API-CONTRACT.md` | 真实接口契约、官方 APK 路径清单、备用路径与防失效规则 |

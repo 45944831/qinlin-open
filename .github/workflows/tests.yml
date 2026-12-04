@@ -1,0 +1,25 @@
+name: tests
+
+# core 纯逻辑自检 + 资源一致性检查。零第三方依赖，只需 JDK。
+# 刻意不跑：
+#   - api-probe.py：依赖外网且会因上游波动误报，不适合作为常规门禁
+#   - build-apk.py：APK 只在本地构建，不在 CI 产出
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Run core self-tests and resource check
+        run: python run-tests.py
