@@ -59,7 +59,17 @@ def main():
         return 1
 
     r = subprocess.run([str(java), "-cp", str(OUT), "CoreSelfTest"])
-    return r.returncode
+    if r.returncode != 0:
+        return r.returncode
+
+    # 资源静态一致性：检查 R.xxx / @xxx 引用、深浅色配对、组件预览图
+    print("\n>> 资源一致性检查", flush=True)
+    check = ROOT / "tools" / "check-resources.py"
+    if check.exists():
+        rc = subprocess.run([sys.executable, str(check)]).returncode
+        if rc != 0:
+            return rc
+    return 0
 
 
 if __name__ == "__main__":

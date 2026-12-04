@@ -6,6 +6,8 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
+import com.wb.qinlin.core.SecureFormat;
+
 import java.security.KeyStore;
 import java.security.SecureRandom;
 
@@ -36,10 +38,9 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class SecureStore {
     private static final String KEY_ALIAS = "qinlin_creds_v1";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
-    /** 当前写入格式（带 AAD）。 */
-    private static final String PREFIX = "enc:v2:";
-    /** 历史格式（无 AAD），只读兼容，不再写入。 */
-    private static final String PREFIX_V1 = "enc:v1:";
+    /** 格式常量以 core/SecureFormat 为准（可测试），这里保留别名少改调用点。 */
+    private static final String PREFIX = SecureFormat.PREFIX;
+    private static final String PREFIX_V1 = SecureFormat.PREFIX_V1;
     private static final int GCM_TAG_BITS = 128;
     private static final Object LOCK = new Object();
     private static volatile boolean keyBroken = false;
@@ -51,7 +52,7 @@ public final class SecureStore {
     private SecureStore() {}
 
     private static boolean isEncrypted(String raw) {
-        return raw != null && (raw.startsWith(PREFIX) || raw.startsWith(PREFIX_V1));
+        return SecureFormat.isEncrypted(raw);
     }
 
     /** 读取：密文则解密，否则原样返回（历史明文 / 加密不可用时的降级）。 */
@@ -115,9 +116,9 @@ public final class SecureStore {
         return toStore;
     }
 
-    /** AAD：把字段名绑进密文完整性校验，防止密文在字段之间搬运。 */
+    /** AAD：把字段名绑进密文完整性校验，防止密文在字段之间搬运（委托 core）。 */
     private static byte[] aad(String key) {
-        return ("qinlin:" + key).getBytes(java.nio.charset.Charset.forName("UTF-8"));
+        return SecureFormat.aad(key);
     }
 
     private static String encrypt(String plain, String key) {
@@ -144,12 +145,13 @@ public final class SecureStore {
             // 不能据此否定磁盘上已有的密文。否则一次瞬时加密失败会让本进程内所有健康密文
             // 都读不出来——表现为莫名掉登录、重启 App 后又自动恢复。
             boolean v1 = payload.startsWith(PREFIX_V1);
-            String body = payload.substring(v1 ? PREFIX_V1.length() : PREFIX.length());
+            String body = SecureFormat.body(payload,
+                    v1 ? SecureFormat.Kind.V1 : SecureFormat.Kind.V2);
             try {
-                int sep = body.indexOf(':');
-                if (sep <= 0) return null;
-                byte[] iv = Base64.decode(body.substring(0, sep), Base64.NO_WRAP);
-                byte[] ct = Base64.decode(body.substring(sep + 1), Base64.NO_WRAP);
+                String[] parts = SecureFormat.splitCipher(body);
+                if (parts == null) return null;
+                byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
+                byte[] ct = Base64.decode(parts[1], Base64.NO_WRAP);
                 Cipher cipher = Cipher.getInstance(TRANSFORMATION);
                 cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(GCM_TAG_BITS, iv));
                 if (!v1) cipher.updateAAD(aad(key));   // v1 没有 AAD，加上反而解不开
@@ -202,10 +204,11 @@ public final class SecureStore {
         for (String key : keys) {
             try {
                 String raw = sp.getString(key, null);
-                if (raw == null || raw.length() == 0) continue;
-                if (raw.startsWith(PREFIX)) continue;          // 已是当前格式
+                // 迁移决策由 core/SecureFormat 判定（可测试），加密/写入仍在此处
+                SecureFormat.MigrateAction action = SecureFormat.migrateAction(raw);
+                if (action == SecureFormat.MigrateAction.SKIP) continue;
                 String plain;
-                if (raw.startsWith(PREFIX_V1)) {
+                if (action == SecureFormat.MigrateAction.DECRYPT_THEN_ENCRYPT) {
                     // v1 → v2：先按老规则解出来；解不开就保持原样（仍可读，别弄丢数据）
                     plain = decrypt(raw, key);
                     if (plain == null) continue;

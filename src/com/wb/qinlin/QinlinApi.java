@@ -3,6 +3,11 @@ package com.wb.qinlin;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import com.wb.qinlin.core.DoorParser;
+import com.wb.qinlin.core.Js;
+import com.wb.qinlin.core.ResponseCheck;
+import com.wb.qinlin.core.Wire;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -29,20 +34,19 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class QinlinApi {
 
-    public static final String BASE = "https://mobileapi3.qinlinkeji.com";
-    private static final String SMS_URL =
-            "https://gateway2.qinlinkeji.com/member/sms/sendSecurityCode";
+    // 协议常量与纯算法统一由 core/Wire 提供（零依赖、可在桌面 JVM 用 golden vector 验证）。
+    // 这里保留别名只是为了少改动下方调用点；真值只有 Wire 一份，不会两处漂移。
+    public static final String BASE = Wire.BASE;
+    private static final String SMS_URL = Wire.SMS_URL;
 
-    private static final String APPID = "gbDjIZQSOpCMX49P";
-    private static final String APP_SECRET = "OKFoQ9MmNXQtcyXROo4PnaFkfDPTHuDg";
-    private static final byte[] PHONE_KEY = hexToBytes("FBC213C4C7BEEBD2AA4EDBF0F681C41B");
-    private static final String SIGN_SUFFIX = "key=qiAnlPinP";
+    private static final String APPID = Wire.APPID;
+    private static final String APP_SECRET = Wire.APP_SECRET;
+    private static final byte[] PHONE_KEY = Wire.PHONE_KEY;
+    private static final String SIGN_SUFFIX = Wire.SIGN_SUFFIX;
 
-    // 协议版本头：deviceHeaders() 与签名 body 必须取同一份值，否则签名不匹配（code 121）。
-    // 对齐 QinlinOpen 已验证的 5.2.6/3146；官方 5.3.x 无开源验证，不追。
-    private static final String VERSION_NAME = "5.2.6";
-    private static final String VERSION_CODE = "3146";
-    private static final String USER_AGENT = "Dart/3.8 (dart:io)";
+    private static final String VERSION_NAME = Wire.VERSION_NAME;
+    private static final String VERSION_CODE = Wire.VERSION_CODE;
+    private static final String USER_AGENT = Wire.USER_AGENT;
 
     private static final SecureRandom RND = new SecureRandom();
 
@@ -144,51 +148,26 @@ public final class QinlinApi {
 
     // ---------- 编码工具 ----------
 
-    private static byte[] hexToBytes(String s) {
-        byte[] out = new byte[s.length() / 2];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = (byte) Integer.parseInt(s.substring(i * 2, i * 2 + 2), 16);
-        }
-        return out;
-    }
+    private static byte[] hexToBytes(String s) { return Wire.hexToBytes(s); }
 
-    private static String bytesToHexUpper(byte[] b) {
-        StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte x : b) sb.append(String.format(Locale.US, "%02X", x & 0xFF));
-        return sb.toString();
-    }
+    private static String bytesToHexUpper(byte[] b) { return Wire.bytesToHexUpper(b); }
 
     private static String randomHex(int byteCount) {
         byte[] b = new byte[byteCount];
         RND.nextBytes(b);
-        StringBuilder sb = new StringBuilder();
-        for (byte x : b) sb.append(String.format(Locale.US, "%02x", x & 0xFF));
-        return sb.toString();
+        return Wire.bytesToHexLower(b);
     }
 
-    private static String md5Upper(String s) throws Exception {
-        MessageDigest md = MessageDigest.getInstance("MD5");
-        return bytesToHexUpper(md.digest(s.getBytes("UTF-8"))).toUpperCase(Locale.US);
-    }
+    private static String md5Upper(String s) throws Exception { return Wire.md5Upper(s); }
 
     /** 按 key 字典序拼接 k=v&...，追加后缀后取 MD5 大写。null 值跳过。 */
     private static String sign(TreeMap<String, String> fields, String suffix) throws Exception {
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> e : fields.entrySet()) {
-            String v = e.getValue();
-            if (v == null) continue;
-            if (sb.length() > 0) sb.append('&');
-            sb.append(e.getKey()).append('=').append(v);
-        }
-        sb.append('&').append(suffix);
-        return md5Upper(sb.toString());
+        return Wire.sign(fields, suffix);
     }
 
-    /** 手机号 AES-128-ECB + PKCS7(等价 PKCS5Padding)，输出大写十六进制。 */
+    /** 手机号 AES-128-ECB + PKCS5Padding，输出大写十六进制。 */
     private static String encryptPhone(String phone) throws Exception {
-        Cipher c = Cipher.getInstance("AES/ECB/PKCS5Padding");
-        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(PHONE_KEY, "AES"));
-        return bytesToHexUpper(c.doFinal(phone.getBytes("UTF-8")));
+        return Wire.encryptPhone(phone, PHONE_KEY);
     }
 
     // ---------- HTTP ----------
@@ -235,42 +214,19 @@ public final class QinlinApi {
     }
 
     private static String urlEncode(String s) throws Exception {
-        return URLEncoder.encode(s, "UTF-8");
+        return Wire.urlEncode(s);
     }
 
     private static String buildUrl(String base, TreeMap<String, String> params) throws Exception {
-        if (params == null || params.isEmpty()) return base;
-        StringBuilder sb = new StringBuilder(base).append('?');
-        boolean first = true;
-        for (Map.Entry<String, String> e : params.entrySet()) {
-            if (e.getValue() == null) continue;
-            if (!first) sb.append('&');
-            first = false;
-            sb.append(urlEncode(e.getKey())).append('=').append(urlEncode(e.getValue()));
-        }
-        return sb.toString();
+        return Wire.buildUrl(base, params);
     }
 
     private static String formBody(TreeMap<String, String> fields) throws Exception {
-        StringBuilder sb = new StringBuilder();
-        boolean first = true;
-        for (Map.Entry<String, String> e : fields.entrySet()) {
-            if (e.getValue() == null) continue;
-            if (!first) sb.append('&');
-            first = false;
-            sb.append(urlEncode(e.getKey())).append('=').append(urlEncode(e.getValue()));
-        }
-        return sb.toString();
+        return Wire.formBody(fields);
     }
 
-    /** 部分网关接口会把这些字段强转成数值；传字符串会触发服务端 ClassCastException。 */
-    private static final String[] NUMERIC_KEYS = {
-            "timestamp", "appChannel", "communityId", "doorControlId"
-    };
-
     private static boolean isNumericKey(String k) {
-        for (String n : NUMERIC_KEYS) if (n.equals(k)) return true;
-        return false;
+        return Wire.isNumericKey(k);
     }
 
     private static String jsonBody(TreeMap<String, String> fields, boolean numeric)
@@ -280,8 +236,9 @@ public final class QinlinApi {
             String v = e.getValue();
             if (v == null) continue;
             if (numeric && isNumericKey(e.getKey())) {
-                try { j.put(e.getKey(), Long.parseLong(v)); }
-                catch (NumberFormatException ignore) { j.put(e.getKey(), v); }
+                String lit = Wire.numericLiteral(v);
+                if (lit != null) j.put(e.getKey(), Long.parseLong(lit));
+                else j.put(e.getKey(), v);
             } else {
                 j.put(e.getKey(), v);
             }
@@ -449,13 +406,9 @@ public final class QinlinApi {
         // 上游可能下发 code/status: null —— optString 会返回字符串 "null"，这里按缺省处理
         String code = str(o, "code", str(o, "status", ""));
         boolean hasCode = code.length() > 0;
-        // code 与 success 必须是「主从」而不是「或」：
-        // 旧写法 code==0 || code==200 || optBoolean("success") 会让 success:true 盖掉
-        // code=401/121，直接跳过会话失效识别——凭证明明被判超时，界面却报成普通业务失败。
-        // 现在：给了 code 就只认 code；没给 code 才看 success（并兼容 1 / "true"）。
-        boolean ok = hasCode
-                ? (code.equals("0") || code.equals("200"))
-                : lenientTrue(o.opt("success"));
+        // code 与 success 必须是「主从」而不是「或」（判定逻辑在 core/ResponseCheck，可测试）：
+        // 给了 code 就只认 code；没给 code 才看 success（并兼容 1 / "true"）。
+        boolean ok = ResponseCheck.isOk(code, hasCode, lenientTrue(o.opt("success")));
         AppLog.i(AppLog.NET, "业务解析 code=" + code
                 + " | success=" + String.valueOf(o.opt("success"))
                 + " | 摘要=" + shorten(redact(text), 160));
@@ -466,22 +419,15 @@ public final class QinlinApi {
         }
         if (!ok) {
             String msg = errorText(o);
-            boolean expired = code.equals("401")
-                    || msg.contains("请重新登录") || msg.contains("请先登录")
-                    || msg.contains("未登录") || msg.contains("登录已过期")
-                    || msg.contains("登录过期") || msg.contains("登录失效")
-                    || msg.contains("登录状态失效") || msg.contains("登录状态已失效")
-                    || msg.toLowerCase(Locale.US).contains("session expired")
-                    || msg.toLowerCase(Locale.US).contains("invalid session")
-                    || msg.toLowerCase(Locale.US).contains("token expired");
-            if (authenticated && expired) {
+            ResponseCheck.Verdict verdict =
+                    ResponseCheck.classify(code, hasCode, false, msg, authenticated);
+            if (verdict == ResponseCheck.Verdict.SESSION_EXPIRED) {
                 AppLog.w(AppLog.LOGIN, "服务端判定凭证失效 → SESSION_EXPIRED（需重新短信登录）");
                 throw new ApiException("SESSION_EXPIRED", "qinlin凭证已失效，请重新短信登录");
             }
             // 121 = 签名或签名头不被接受（缺头 / 时间戳越界 / 签名不匹配）。
-            // 单独成码：以前混在 QINLIN_REJECTED 里，和「门离线 / 无权限」的提示一模一样，
-            // 上游一旦改签名规则，日志和界面都看不出真正原因。
-            if (code.equals("121")) {
+            // 单独成码：以前混在 QINLIN_REJECTED 里，上游一改签名规则就查不出原因。
+            if (verdict == ResponseCheck.Verdict.SIGN_REJECTED) {
                 AppLog.e(AppLog.NET, "业务拒绝 → SIGN_REJECTED（code 121 = 签名/签名头不被接受）| msg=" + msg);
                 throw new ApiException("SIGN_REJECTED",
                         "qinlin网关拒绝了请求签名（code 121），多为协议版本头过期；请更新 App 后重试，"
@@ -662,18 +608,10 @@ public final class QinlinApi {
      * 只读 message 等于把唯一线索丢掉。
      */
     private static String reason(JSONObject o) {
-        StringBuilder sb = new StringBuilder();
-        String msg = str(o, "message", str(o, "msg", ""));
-        if (msg.length() > 0 && !"No message available".equalsIgnoreCase(msg)) sb.append(msg);
-        appendField(sb, "exception", str(o, "exception", ""));
-        appendField(sb, "error", str(o, "error", ""));
-        return sb.toString().trim();
-    }
-
-    private static void appendField(StringBuilder sb, String key, String v) {
-        if (v == null || v.length() == 0) return;
-        if (sb.length() > 0) sb.append(" | ");
-        sb.append(key).append('=').append(v.length() > 200 ? v.substring(0, 200) + "…" : v);
+        return ResponseCheck.reason(
+                str(o, "message", str(o, "msg", "")),
+                str(o, "exception", ""),
+                str(o, "error", ""));
     }
 
     /** HTTP 非 200 时的原因文本：优先解析 JSON 的 message/exception/error，解析不了就退回原文。 */
@@ -938,74 +876,32 @@ public final class QinlinApi {
         return new DoorsResult(out, authorizeExpired);
     }
 
-    /** 解析门列表：兼容新的扁平数组与旧的分组对象两种 data 结构；返回 authorizeExpired。 */
+    /** 解析门列表：兼容扁平数组与分组对象；核心逻辑委托 core/DoorParser（可测试）。 */
     private static int parseDoors(Object data, int communityId, List<Door> out) {
-        if (data instanceof JSONArray) {
-            JSONArray arr = (JSONArray) data;
-            for (int i = 0; i < arr.length(); i++) {
-                addDoor(arr.optJSONObject(i), communityId, "门", out);
-            }
-            return -1;
-        }
-        if (!(data instanceof JSONObject)) {
+        if (data == null || (!(data instanceof JSONObject) && !(data instanceof JSONArray))) {
             AppLog.w(AppLog.DOORS, "门列表响应 data 非对象/数组，跳过");
             return -1;
         }
-        JSONObject o = (JSONObject) data;
-        // 把 data 的字段名打进日志：上游新增/改名时，靠这一行就能判断该补哪个解析分支
-        JSONArray names = o.names();
-        if (names != null) AppLog.i(AppLog.DOORS, "门列表 data 字段=" + names.toString());
-
-        int authorizeExpired = o.has("authorizeExpired") ? o.optInt("authorizeExpired", -1) : -1;
+        // org.json 节点 → JSON 文本 → core.Js 树，让解析逻辑在桌面 JVM 用同一份代码测试
+        Object node;
+        try {
+            node = Js.parse(data.toString());
+        } catch (Exception e) {
+            AppLog.e(AppLog.DOORS, "门列表 data 解析异常，跳过 | " + AppLog.stack(e));
+            return -1;
+        }
+        DoorParser.Result r = DoorParser.parse(node, communityId);
+        for (DoorParser.DoorSpec d : r.doors) {
+            out.add(new Door(communityId, d.id, d.name, d.kind, d.online));
+        }
+        int authorizeExpired = r.authorizeExpired;
         if (authorizeExpired >= 0) {
             AppLog.i(AppLog.DOORS, "门禁授权标记 authorizeExpired=" + authorizeExpired
                     + (authorizeExpired == 0 ? "（无到期限制）"
                     : "（上游标记存在到期限制：到期后需在官方 App 续期，否则开门会被拒）"));
         }
-
-        // commonlyUsedDoor（服务端指定的常用门）在上游是**单个对象**而非数组。
-        // 旧实现只按 optJSONArray 取值，这个键直接被跳过——若某扇门只出现在这里就会整扇漏掉。
-        String[] keys = {"buildingDoorList", "gateDoorList", "customDoorList", "commonlyUsedDoor",
-                "userDoorDTOS", "doorList", "doors", "data", "list"};
-        for (String key : keys) {
-            String kind = kindOf(key);
-            JSONArray arr = o.optJSONArray(key);
-            if (arr != null) {
-                for (int i = 0; i < arr.length(); i++) addDoor(arr.optJSONObject(i), communityId, kind, out);
-                if (arr.length() > 0) AppLog.i(AppLog.DOORS, "门列表分组 " + key + "=" + arr.length());
-                continue;
-            }
-            JSONObject single = o.optJSONObject(key);
-            if (single != null) {
-                JSONArray nk = single.names();
-                AppLog.i(AppLog.DOORS, "「" + key + "」是单对象而非数组 | 字段="
-                        + (nk == null ? "空" : nk.toString()));
-                int before = out.size();
-                addDoor(single, communityId, kind, out);
-                if (out.size() > before) {
-                    AppLog.ok(AppLog.DOORS, "「" + key + "」已按单门解析并入列表");
-                }
-            }
-        }
+        AppLog.i(AppLog.DOORS, "门列表解析出 " + r.doors.size() + " 扇门");
         return authorizeExpired;
-    }
-
-    private static String kindOf(String key) {
-        return "gateDoorList".equals(key) ? "小区门"
-                : "buildingDoorList".equals(key) ? "楼栋门"
-                : "customDoorList".equals(key) ? "自定义门"
-                : "commonlyUsedDoor".equals(key) ? "常用门"
-                : "门";
-    }
-
-    private static void addDoor(JSONObject d, int communityId, String kind, List<Door> out) {
-        if (d == null) return;
-        int id = d.optInt("doorControlId", -1);
-        if (id <= 0) return;
-        String name = str(d, "doorControlName", str(d, "doorName", "门禁 " + id));
-        for (Door existing : out) if (existing.id == id) return;
-        String online = str(d, "online", "");
-        out.add(new Door(communityId, id, name, kind, online));
     }
 
     /**

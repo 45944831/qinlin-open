@@ -53,9 +53,11 @@
 有效期 `7776000` 秒（90 天）、门列表解析出全部字段、开门耗时无回归（0.2–0.3 s）。11-18 新增小组件
 设置浮层与 1×1 名字自适应，真机反馈的颜色区对齐、选门按钮文案、多组件点击串扰均已修正并打包复验。
 11-23 / 11-26 完成五轮全网扫描：三个参考仓库无新增提交，官方 App 升至 5.3.3 但无协议/签名变更，
-**未发现新的可用优化，维持现状**。
-**仍未能直接验证**：上游异常时的错误码分支（121 / 5xx / 弱网超时）——需上游出问题才会触发，
-只能保证编译通过与分支逻辑正确；以及耗电对比。
+**未发现新的可用优化，维持现状**。12-04 补齐 P0/P1 测试：把协议签名/加密、门列表解析、错误码分支、
+日志脱敏、密文格式等纯逻辑抽到 `core/`（生产代码委托调用，零 Android 依赖），自检从 38 条增至 118 条，
+并新增资源一致性检查；全程不需连真机。
+**仍未能端到端验证**：121 / 5xx / 弱网超时的真实上游触发（判定逻辑已用伪造响应覆盖，但要上游实际
+出问题才能走完整链路）；以及耗电对比。
 
 ## 构建
 
@@ -63,7 +65,7 @@
 python build-apk.py              # 产物 qinlin-open.apk（debug 签名）
 adb install -r qinlin-open.apk
 
-python run-tests.py              # core 纯逻辑自检（33 条用例，不需要 Android 设备）
+python run-tests.py              # core 纯逻辑自检（118 条）+ 资源一致性检查，不需要 Android 设备
 ```
 
 依赖 JDK 17、Android SDK `build-tools`、`tools/android.jar`（API 33）。
@@ -270,10 +272,10 @@ A：APPID / APP_SECRET / AES 密钥是上游公开协议常量（非个人凭证
 | 路径 | 内容 |
 | --- | --- |
 | `src/com/wb/qinlin/` | 全部 Java 源码（界面、协议、缓存、日志、小组件） |
-| `src/com/wb/qinlin/core/` | **纯逻辑、不 import android.***：手机号 / 验证码校验、TTL 衰减、改名字符截断 |
-| `src/com/wb/qinlin/SecureStore.java` | 本机凭证加密层（AndroidKeyStore AES-GCM + 字段名 AAD，含明文/v1 自动迁移） |
+| `src/com/wb/qinlin/core/` | **纯逻辑、不 import android.***，全部可在桌面 JVM 测试：`Verify`/`Text`（校验与截断）、`Wire`（签名/加密/编码，golden vector）、`Js`（零依赖 JSON）、`DoorParser`（门列表解析）、`ResponseCheck`（错误分支与日志脱敏）、`SecureFormat`（密文格式与 AAD） |
+| `src/com/wb/qinlin/SecureStore.java` | 本机凭证加密层（AndroidKeyStore AES-GCM + 字段名 AAD，含明文/v1 自动迁移）；格式与 AAD 委托 core/SecureFormat |
 | `src/com/wb/qinlin/Errors.java` | 统一错误文案（网络异常 / 业务码 → 人话），两个界面共用 |
-| `tests/CoreSelfTest.java` | core 包自检（38 条用例），`python run-tests.py` 直接跑 |
+| `tests/CoreSelfTest.java` | core 包自检（118 条用例），`python run-tests.py` 直接跑 |
 | `src/com/wb/qinlin/Ui.java` | 设计基元：dp、字号/圆角阶梯、带涟漪的圆角背景、Toast 与应用内提示条 |
 | `res/values/colors.xml` | 全局语义色板（浅色）；四个界面与小部件共用，`values-night/` 为深色版本 |
 | `PRODUCT.md` | 产品事实：用户场景、硬约束、成功判据与品牌边界（impeccable 设计流程的输入） |
@@ -282,7 +284,8 @@ A：APPID / APP_SECRET / AES 密钥是上游公开协议常量（非个人凭证
 | `res/` | XML 布局 / drawable / 小组件配置 |
 | `tools/make-widget-previews.py` | 用系统 Edge 无头模式把复刻布局截图成透明 PNG（本机无 PIL，纯离线） |
 | `build-apk.py` | 离线构建脚本（SDK/JDK 走环境变量，版本号由 git 注入） |
-| `run-tests.py` | 零依赖测试入口（只需 JDK，不需要 Android SDK） |
+| `run-tests.py` | 零依赖测试入口（只需 JDK，不需要 Android SDK）：跑 core 自检 + 资源一致性检查 |
+| `tools/check-resources.py` | 资源静态检查：R.xxx / @xxx 引用是否有定义、深浅色键配对、组件预览图齐全 |
 | `docs/DEVLOG.md` | 完整排查与真机实测记录（按时间追加，已脱敏） |
 | `docs/UI-CHANGES.md` | 本次整套重设计的变更说明：前后对比、设计令牌、验证结论与维护入口 |
 | `docs/API-CONTRACT.md` | 真实接口契约、官方 APK 路径清单、备用路径与防失效规则 |

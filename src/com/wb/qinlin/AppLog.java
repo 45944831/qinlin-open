@@ -336,15 +336,8 @@ public final class AppLog {
      * 手机号打码、JSON / KV 形式的凭证字段抹掉、换行拉平（一条日志一行）、超长截断。
      */
     private static String sanitize(String s) {
-        if (s == null) return "";
-        // 用数字边界限定：13 位毫秒时间戳里也含「1[3-9]+9 位数字」，不限定会被误当手机号切掉
-        String v = s.replaceAll("(?<!\\d)1[3-9]\\d{9}(?!\\d)", "***手机号***");
-        v = v.replaceAll("\"(sessionId|token|openid|smsCode|sign)\"\\s*:\\s*\"[^\"]*\"",
-                "\"$1\":\"***\"");
-        v = v.replaceAll("(?i)(sessionId|token|openid|smsCode|sign)\\s*[=:]\\s*\"?[A-Za-z0-9_\\-]{8,}\"?",
-                "$1=***");
-        v = v.replace("\r", " ").replace("\n", " | ");
-        return v.length() > MAX_MSG ? v.substring(0, MAX_MSG) + "…(截断)" : v;
+        // 委托 core/ResponseCheck：桌面 JVM 测试与生产日志走同一套脱敏规则。
+        return com.wb.qinlin.core.ResponseCheck.redact(s);
     }
 
     /** 异常摘要：类型 + 消息 + 前几帧，不打印完整堆栈。 */
